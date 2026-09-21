@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Local datasets and generated artifacts
+data/
+dataset/
+datasets/
+*.wav
+*.mp3
+*.npy
+*.npz
+*.h5
+*.keras
+
+# Logs / caches
+*.log
+.cache/
