@@ -1,0 +1,170 @@
+<!doctype html>
+<!-- Compact live widget: one bar with the incoming microphone signal and the emotion of this instant.
+     Served by app/streamlit_app.py at  http://localhost:8501/?view=widget  (opened from the Live tab, or by
+     the "Speech Emotion Widget" desktop app as a small window). Same engine as the Live tab:
+     app/live_client.js, then the local WebSocket server (ser/streaming.py). The config and the client are inlined
+     by the Streamlit page. No external libraries. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  /* Flat, two-tone look shared with the desktop-app icon (scripts/make_app_icon.py): beige with dark-brown ink,
+     no gradients, glows or shadows. The emotion's (earthy) colour appears only on the dot and the probability strip. */
+  :root { --ink:#3B2F27; --beige:#EADFC9; --edge:#CDBEA2; --line:#CDBEA2;
+          --muted:#7D6F60; --text:#3B2F27; --emo:#8A7D70;
+          --mono: ui-monospace, "SF Mono", Menlo, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:transparent; color:var(--text); overflow:hidden;
+               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .bar { position:relative; height:96px; display:flex; align-items:center; gap:14px; padding:0 18px 0 12px;
+         border-radius:22px; border:1px solid var(--line); overflow:hidden; background: var(--beige); }
+  button { flex:none; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; display:grid; place-items:center;
+           background: var(--ink); color:var(--beige);
+           transition: background .2s, transform .1s; position:relative; z-index:1; }
+  button:active { transform: scale(.95); }
+  button.rec::after { content:""; position:absolute; inset:-5px; border-radius:50%; border:2px solid rgba(59,47,39,.35);
+                      animation: ring 1.6s ease-out infinite; }
+  @keyframes ring { from { transform:scale(.9); opacity:1; } to { transform:scale(1.25); opacity:0; } }
+  button:disabled { opacity:.6; cursor:progress; }
+  button svg { width:24px; height:24px; }
+  .wave { flex:1; min-width:80px; height:64px; position:relative; z-index:1; }
+  canvas { width:100%; height:100%; display:block; }
+  .probs { position:absolute; left:0; right:0; bottom:0; height:4px; display:flex; border-radius:3px; overflow:hidden;
+           opacity:.9; transition: opacity .3s; }
+  .probs i { height:100%; transition: width .25s ease-out; }
+  .idle .probs { opacity:.25; }
+  .emo { flex:none; width:178px; display:flex; align-items:center; gap:10px; position:relative; z-index:1; }
+  .icon { font-size:2.3rem; line-height:1; transition: transform .2s, opacity .3s; }
+  .name { font-size:1.55rem; font-weight:700; letter-spacing:-.03em; text-transform:capitalize;
+          color:var(--ink);
+          transition: color .3s, opacity .3s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:128px; }
+  .sub { font-family:var(--mono); font-size:.64rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+         margin-top:3px; white-space:nowrap; }
+  .sub b { color:var(--emo); font-weight:600; transition: color .3s; }
+  .idle .icon, .idle .name { opacity:.55; }
+  .err { position:absolute; left:84px; right:14px; bottom:6px; font-size:.72rem; color:#6B4630; z-index:2;
+         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width: 420px) { .emo { width:136px; } .name { font-size:1.2rem; max-width:96px; } .icon { font-size:1.8rem; } }
+  @media (prefers-reduced-motion: reduce) { button.rec::after { animation:none; } }
+</style>
+</head>
+<body>
+<div class="bar idle" id="bar">
+  <button id="toggle" title="Start / stop listening" aria-label="Start listening">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" id="ico">
+      <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <div class="wave"><canvas id="wave"></canvas><div class="probs" id="probs"></div></div>
+  <div class="emo">
+    <div class="icon" id="icon">🎙️</div>
+    <div><div class="name" id="name">Ready</div><div class="sub" id="sub">press to listen</div></div>
+  </div>
+  <div class="err" id="err"></div>
+</div>
+
+<script>
+__LIVE_CLIENT__
+const CFG = __CONFIG__;
+const $ = id => document.getElementById(id);
+// Earthy emotion palette for the widget's paper look (the full app keeps its own colours, CFG.colors): every
+// emotion stays distinct, but all of them are muted, warm tones that sit with the beige and the browns.
+const EARTH = { neutral: "#A99D8F",    // taupe
+                calm: "#8FA38A",       // sage
+                happy: "#D4A24C",      // ochre
+                surprised: "#C98B7A",  // dusty rose
+                sad: "#6F8597",        // slate
+                fearful: "#8C7A93",    // mauve
+                angry: "#A9533A",      // rust
+                disgust: "#7D8450" };  // olive
+const COLORS = Object.assign({}, CFG.colors, EARTH), ICONS = CFG.icons,
+      IDLE = "#8A7D70", SILENT = "#CDBEA2", PENDING = "#8A7D70", SIGNAL = "#3B2F27";   // the voice is dark brown
+const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+const STOP = '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/>';
+let emotions = CFG.emotions;
+
+// ---------------------------------------------------------------- incoming-signal bar (scrolling waveform)
+// One bar per 30 ms of audio (peak amplitude), last ~3.6 s. New bars are mid brown until the model has classified
+// them (one hop later); then they turn dark brown for speech, or light tan for pauses.
+const BLOCK_S = 0.03, NBARS = 120;
+const peaks = new Float32Array(NBARS), cols = new Array(NBARS).fill(SILENT);
+let head = 0, acc = 0, accN = 0, blockN = 1440, unlabelled = 0, gain = 0.1;
+function pushPeak(p) {
+  peaks[head] = p; cols[head] = client.ready ? PENDING : SILENT; head = (head + 1) % NBARS;
+  unlabelled = Math.min(NBARS, unlabelled + 1);
+}
+function labelRecent(color) {             // colour the bars heard since the previous event
+  for (let i = 1; i <= unlabelled; i++) cols[(head - i + NBARS) % NBARS] = color;
+  unlabelled = 0;
+}
+
+const cv = $("wave"), g = cv.getContext("2d");
+function size() { const d = devicePixelRatio || 1; cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", size); size();
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight - 8, mid = H / 2, step = W / NBARS, bw = Math.max(1.5, step * .62);
+  g.clearRect(0, 0, W, H + 8);
+  let mx = 0; for (let i = 0; i < NBARS; i++) if (peaks[i] > mx) mx = peaks[i];
+  gain += (Math.max(0.06, mx) - gain) * 0.08;                  // display auto-gain: quiet microphones fill the bar too
+  for (let i = 0; i < NBARS; i++) {
+    const k = (head + i) % NBARS;
+    const p = Math.min(1, Math.sqrt(peaks[k] / gain));          // sqrt: soft syllables stay visible
+    const h = Math.max(2, p * (H - 4));
+    g.globalAlpha = 0.35 + 0.65 * (i / NBARS);                    // older audio fades to the left
+    g.fillStyle = cols[k];
+    const x = i * step + (step - bw) / 2, r = Math.min(bw / 2, h / 2);
+    g.beginPath(); g.roundRect ? g.roundRect(x, mid - h / 2, bw, h, r) : g.rect(x, mid - h / 2, bw, h); g.fill();
+  }
+  g.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---------------------------------------------------------------- emotion text
+function buildProbs() { $("probs").innerHTML = emotions.map(e => `<i id="p_${e}" style="width:0;background:${COLORS[e] || "#999"}"></i>`).join(""); }
+buildProbs();
+function setEmo(color) { document.documentElement.style.setProperty("--emo", color); }
+let last = null;
+function showEmotion(ev) {
+  const e = ev.emotion; $("bar").classList.remove("idle"); setEmo(COLORS[e] || "#ccc"); labelRecent(SIGNAL);
+  if (e !== last) { $("icon").style.transform = "scale(1.18)"; setTimeout(() => $("icon").style.transform = "", 170); }
+  $("icon").textContent = ICONS[e] || "🎙️"; $("name").textContent = e; last = e;
+  $("sub").innerHTML = `<b>●</b> ${Math.round(ev.confidence * 100)}% · speaking`;
+  for (const k of emotions) { const el = $("p_" + k); if (el) el.style.width = ((ev.probs[k] || 0) * 100) + "%"; }
+}
+function showSilence(ev) {
+  if (ev && ev.onset) { $("sub").textContent = "hearing a new sentence…"; return; }   // bars stay pending
+  $("bar").classList.add("idle"); labelRecent(SILENT);
+  $("sub").textContent = last ? "listening… (pause)" : "listening… speak";
+  if (!last) $("name").textContent = "Listening";
+}
+
+// ---------------------------------------------------------------- engine (app/live_client.js)
+const client = new SERLiveClient(CFG, {
+  onLevel: (db, f32) => {
+    blockN = Math.round(client.sr * BLOCK_S);
+    for (let i = 0; i < f32.length; i++) { const a = Math.abs(f32[i]); if (a > acc) acc = a; if (++accN >= blockN) { pushPeak(acc); acc = 0; accN = 0; } }
+  },
+  onStatus: (t, live) => { if (!live && client.running && !client.ready) { $("sub").textContent = t.replace("…", "").toLowerCase() + "…"; } },
+  onReady: emos => {
+    emotions = emos; buildProbs(); $("toggle").disabled = false; $("toggle").classList.add("rec");
+    $("ico").innerHTML = STOP; $("toggle").setAttribute("aria-label", "Stop listening");
+    $("name").textContent = "Listening"; $("sub").textContent = "listening… speak";
+  },
+  onEvent: ev => ev.type === "emotion" ? showEmotion(ev) : showSilence(ev),
+  onError: msg => { $("err").textContent = msg; },
+  onNeedGesture: () => { $("toggle").disabled = false; $("name").textContent = "Click"; $("sub").textContent = "click to start the audio"; },
+  onStop: () => {
+    $("toggle").classList.remove("rec"); $("toggle").disabled = false; $("ico").innerHTML = MIC;
+    $("toggle").setAttribute("aria-label", "Start listening"); $("bar").classList.add("idle"); setEmo(IDLE);
+    $("sub").textContent = last ? `stopped · last: ${last}` : "press to listen";
+    if (!last) $("name").textContent = "Ready";
+    peaks.fill(0); cols.fill(SILENT);
+  },
+});
+document.addEventListener("click", () => client.resume());
+function start() { $("err").textContent = ""; last = null; $("toggle").disabled = true; $("name").textContent = "Starting"; client.start(); }
+$("toggle").onclick = ev => { ev.stopPropagation(); client.resume(); client.running ? (client.ready ? client.stop() : null) : start(); };
+if (CFG.autostart) start();
+</script>
+</body>
+</html>

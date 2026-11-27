@@ -1,0 +1,173 @@
+{
+  "settings": {
+    "per_class": 8,
+    "gap_s": 0.8,
+    "hop_s": 0.5,
+    "mic_sr": 44100,
+    "level_dbfs": -26,
+    "noise_snr_db": 35
+  },
+  "variants": {
+    "default": {},
+    "window2s": {
+      "utterance": false,
+      "window_s": 2.0,
+      "smoothing": 0.4
+    },
+    "utterance_s04": {
+      "utterance": true,
+      "smoothing": 0.4
+    }
+  },
+  "per_corpus": {
+    "cremad": {
+      "n_utterances": 48,
+      "offline_uar": 0.6666666666666666,
+      "default": {
+        "event_uar": 0.5940439568575501,
+        "utt_uar": 0.7083333333333334,
+        "events": 141,
+        "silence_during_speech": 79,
+        "utterances_with_output": "48/48",
+        "seconds": 26.6
+      },
+      "window2s": {
+        "event_uar": 0.49685082547985776,
+        "utt_uar": 0.6041666666666666,
+        "events": 184,
+        "silence_during_speech": 36,
+        "utterances_with_output": "48/48",
+        "seconds": 17.9
+      },
+      "utterance_s04": {
+        "event_uar": 0.5879993072246945,
+        "utt_uar": 0.6666666666666666,
+        "events": 141,
+        "silence_during_speech": 79,
+        "utterances_with_output": "48/48",
+        "seconds": 11.6
+      }
+    },
+    "emozionalmente": {
+      "n_utterances": 56,
+      "offline_uar": 0.8214285714285714,
+      "default": {
+        "event_uar": 0.774982089936007,
+        "utt_uar": 0.8214285714285714,
+        "events": 179,
+        "silence_during_speech": 80,
+        "utterances_with_output": "56/56",
+        "seconds": 23.4
+      },
+      "window2s": {
+        "event_uar": 0.6593353734821655,
+        "utt_uar": 0.7321428571428571,
+        "events": 245,
+        "silence_during_speech": 14,
+        "utterances_with_output": "56/56",
+        "seconds": 31.3
+      },
+      "utterance_s04": {
+        "event_uar": 0.7517909953163409,
+        "utt_uar": 0.8214285714285714,
+        "events": 179,
+        "silence_during_speech": 80,
+        "utterances_with_output": "56/56",
+        "seconds": 18.4
+      }
+    },
+    "meld": {
+      "n_utterances": 56,
+      "offline_uar": 0.32142857142857145,
+      "default": {
+        "event_uar": 0.30397796647796643,
+        "utt_uar": 0.28061224489795916,
+        "events": 261,
+        "silence_during_speech": 88,
+        "utterances_with_output": "54/56",
+        "seconds": 41.1
+      },
+      "window2s": {
+        "event_uar": 0.2565849919499423,
+        "utt_uar": 0.2857142857142857,
+        "events": 328,
+        "silence_during_speech": 21,
+        "utterances_with_output": "56/56",
+        "seconds": 30.4
+      },
+      "utterance_s04": {
+        "event_uar": 0.3022553835053835,
+        "utt_uar": 0.29846938775510207,
+        "events": 261,
+        "silence_during_speech": 88,
+        "utterances_with_output": "54/56",
+        "seconds": 26.4
+      }
+    },
+    "ravdess": {
+      "n_utterances": 56,
+      "offline_uar": 0.75,
+      "default": {
+        "event_uar": 0.6808417981350312,
+        "utt_uar": 0.6785714285714286,
+        "events": 117,
+        "silence_during_speech": 69,
+        "utterances_with_output": "56/56",
+        "seconds": 9.4
+      },
+      "window2s": {
+        "event_uar": 0.5083455714792121,
+        "utt_uar": 0.5357142857142857,
+        "events": 186,
+        "silence_during_speech": 0,
+        "utterances_with_output": "56/56",
+        "seconds": 15.4
+      },
+      "utterance_s04": {
+        "event_uar": 0.6650563930639118,
+        "utt_uar": 0.625,
+        "events": 117,
+        "silence_during_speech": 69,
+        "utterances_with_output": "56/56",
+        "seconds": 8.6
+      }
+    },
+    "tess": {
+      "n_utterances": 56,
+      "offline_uar": 0.9464285714285714,
+      "default": {
+        "event_uar": 0.8202639751552796,
+        "utt_uar": 0.875,
+        "events": 129,
+        "silence_during_speech": 73,
+        "utterances_with_output": "56/56",
+        "seconds": 9.9
+      },
+      "window2s": {
+        "event_uar": 0.5683370049669043,
+        "utt_uar": 0.6071428571428571,
+        "events": 200,
+        "silence_during_speech": 2,
+        "utterances_with_output": "56/56",
+        "seconds": 15.4
+      },
+      "utterance_s04": {
+        "event_uar": 0.7989130434782609,
+        "utt_uar": 0.7678571428571429,
+        "events": 129,
+        "silence_during_speech": 73,
+        "utterances_with_output": "56/56",
+        "seconds": 9.5
+      }
+    }
+  },
+  "mean": {
+    "offline_uar": 0.7011904761904761,
+    "default:event_uar": 0.634821957312367,
+    "default:utt_uar": 0.6727891156462584,
+    "window2s:event_uar": 0.49789075347161643,
+    "window2s:utt_uar": 0.5529761904761904,
+    "utterance_s04:event_uar": 0.6212030245177182,
+    "utterance_s04:utt_uar": 0.6358843537414967
+  }
+}

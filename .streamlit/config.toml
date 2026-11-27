@@ -1,0 +1,15 @@
+# Look of the web UI (read by Streamlit when it is started from the project folder;
+# `python -m ser ui` and the desktop app both do that). Extra styling: app/streamlit_app.py (CSS).
+[theme]
+base = "dark"
+primaryColor = "#8FD8B8"
+backgroundColor = "#070B0C"
+secondaryBackgroundColor = "#11181A"
+textColor = "#E4EAE8"
+font = "sans serif"
+
+[client]
+toolbarMode = "viewer"      # hide the "Deploy" button and developer menu
+
+[browser]
+gatherUsageStats = false

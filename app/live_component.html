@@ -1,0 +1,269 @@
+<!doctype html>
+<!-- Live emotion recognition widget, embedded by app/streamlit_app.py (section "Live").
+     Captures the microphone in the browser, streams 16-bit PCM to the local WebSocket server
+     (ser/streaming.py, 127.0.0.1 only) and draws the emotion of every instant as it arrives.
+     No external libraries: works offline. The config and app/live_client.js are inlined by the Streamlit page. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --mint:#8FD8B8; --line:rgba(255,255,255,.08); --muted:#8C9895; --text:#E4EAE8;
+          --mono: ui-monospace, "SF Mono", Menlo, monospace; --card: rgba(255,255,255,.03); }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background: transparent; color: var(--text);
+               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .eyebrow { font-family: var(--mono); text-transform: uppercase; letter-spacing:.14em; font-size:.68rem;
+             color: var(--mint); margin-bottom:.45rem; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; }
+  .bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  button { font: inherit; font-weight:600; border-radius:999px; padding:.62rem 1.6rem; cursor:pointer; border:none; }
+  #toggle { background: var(--mint); color:#08110E; box-shadow: 0 0 0 1px rgba(143,216,184,.3), 0 6px 24px rgba(143,216,184,.18); }
+  #toggle.rec { background:#F06A5E; color:#fff; box-shadow: 0 0 0 1px rgba(240,106,94,.35), 0 6px 24px rgba(240,106,94,.25); }
+  #toggle:disabled { opacity:.55; cursor: progress; }
+  .ghost { background: transparent; color: var(--text); border:1px solid var(--line); padding:.5rem 1.1rem; font-weight:500; }
+  .ghost:disabled { opacity:.35; cursor:default; }
+  .status { color: var(--muted); font-size:.9rem; display:flex; align-items:center; gap:8px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:#55605D; }
+  .dot.on { background:#F06A5E; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .meter { flex:1; min-width:120px; max-width:260px; height:8px; border-radius:99px; background: rgba(255,255,255,.06); overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background: linear-gradient(90deg, #5CC293, #F5C451 75%, #F06A5E);
+             transition: width .08s linear; }
+  .grid { display:grid; grid-template-columns: minmax(250px, 1fr) 1.45fr; gap:14px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .now { display:flex; flex-direction:column; justify-content:center; min-height:250px; position:relative; overflow:hidden; }
+  .now .glow { position:absolute; inset:-40%; background: radial-gradient(circle at 30% 40%, var(--emo, #8C9895) 0%, transparent 55%);
+               opacity:.14; transition: background .4s, opacity .4s; pointer-events:none; }
+  .now .icon { font-size:3.6rem; line-height:1; transition: transform .25s; }
+  .now .name { font-size:2.5rem; font-weight:700; letter-spacing:-.03em; margin:.35rem 0 .2rem; color: var(--emo, var(--text));
+               transition: color .3s; text-transform: capitalize; }
+  .now .conf { color:#B9C3C0; font-size:.95rem; }
+  .now.idle .name, .now.idle .icon { opacity:.45; }
+  .state { font-family: var(--mono); font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color: var(--muted);
+           margin-top:.9rem; }
+  .state b { color: var(--mint); font-weight:600; }
+  .probs .row { display:grid; grid-template-columns: 108px 1fr 44px; align-items:center; gap:10px; margin:7px 0; font-size:.88rem; }
+  .probs .lab { color:#C9D2CF; white-space:nowrap; }
+  .probs .track { height:12px; border-radius:99px; background: rgba(255,255,255,.05); overflow:hidden; }
+  .probs .fill { height:100%; width:0; border-radius:99px; transition: width .22s ease-out, opacity .3s; }
+  .probs .val { font-family: var(--mono); font-size:.78rem; color: var(--muted); text-align:right; }
+  .probs.idle .fill { opacity:.35; }
+  .tl { margin-top:14px; }
+  canvas { width:100%; display:block; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:.78rem; color:#B9C3C0; }
+  .legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px;
+                         background: var(--c); vertical-align: 0; }
+  .summary { margin-top:14px; display:none; }
+  .summary .chips { display:flex; flex-wrap:wrap; gap:8px; margin: 4px 0 12px; }
+  .chip { padding:4px 11px; border-radius:999px; font-size:.82rem; border:1px solid; }
+  .kpis { display:flex; gap:26px; flex-wrap:wrap; margin-bottom:10px; font-size:.88rem; color: var(--muted); }
+  .kpis b { color: var(--text); font-size:1.05rem; display:block; font-weight:650; }
+  .err { color:#F5B3AC; font-size:.9rem; margin-top:8px; display:none; }
+  .note { color: var(--muted); font-size:.8rem; margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="toggle">●&nbsp; Start live</button>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">Microphone off</span></div>
+  <div class="meter" title="Microphone level"><i id="level"></i></div>
+  <div class="status" id="clock" style="font-family:var(--mono)">00:00</div>
+  <button class="ghost" id="widget" title="Open the compact live widget in a small window">⧉&nbsp; Open widget</button>
+</div>
+
+<div class="grid">
+  <div class="card now idle" id="now">
+    <div class="glow"></div>
+    <div class="eyebrow">Right now</div>
+    <div class="icon" id="icon">🎙️</div>
+    <div class="name" id="name">—</div>
+    <div class="conf" id="conf">Press start and speak</div>
+    <div class="state" id="state">waiting</div>
+  </div>
+  <div class="card">
+    <div class="eyebrow">Probability of each emotion · this instant</div>
+    <div class="probs idle" id="probs"></div>
+  </div>
+</div>
+
+<div class="card tl">
+  <div class="eyebrow">Emotion over time · last <span id="span">30</span> s</div>
+  <canvas id="timeline" height="190"></canvas>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div class="card summary" id="summary">
+  <div class="eyebrow">This session</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="chips" id="share"></div>
+  <button class="ghost" id="dlcsv">⬇&nbsp; Timeline CSV</button>
+  <button class="ghost" id="dlwav">⬇&nbsp; Recording WAV</button>
+</div>
+<div class="err" id="err"></div>
+<div class="note" id="note"></div>
+
+<script>
+__LIVE_CLIENT__
+const CFG = __CONFIG__;
+const $ = id => document.getElementById(id);
+const COLORS = CFG.colors, ICONS = CFG.icons;
+const SPAN_S = 30;
+let emotions = CFG.emotions;
+let events = [], lastEmotion = null;
+
+$("note").textContent = (CFG.mode === "window"
+    ? `Each instant is classified from the last ${CFG.window_s} s of audio`
+    : `Each instant is classified from the sentence being spoken, from its first word up to now (at most the last ${CFG.max_utterance_s} s)`)
+  + `, updated every ${CFG.hop_s} s${CFG.smoothing ? ` (smoothing ${CFG.smoothing})` : ""}. Pauses are shown as gaps. `
+  + `Audio never leaves this computer.`;
+
+// ---------------------------------------------------------------- probability bars + legend
+function buildBars() {
+  $("probs").innerHTML = emotions.map(e => `<div class="row"><span class="lab">${ICONS[e] || ""}&nbsp; ${e}</span>
+     <div class="track"><div class="fill" id="f_${e}" style="background:${COLORS[e] || "#999"}"></div></div>
+     <span class="val" id="v_${e}">–</span></div>`).join("");
+  $("legend").innerHTML = emotions.map(e => `<span style="--c:${COLORS[e] || "#999"}">${e}</span>`).join("");
+}
+buildBars();
+
+function showNow(ev) {
+  const now = $("now"), e = ev.emotion;
+  now.classList.remove("idle"); $("probs").classList.remove("idle");
+  now.style.setProperty("--emo", COLORS[e] || "#ccc");
+  $("icon").textContent = ICONS[e] || "🎙️";
+  if (e !== lastEmotion) { $("icon").style.transform = "scale(1.15)"; setTimeout(() => $("icon").style.transform = "", 180); }
+  $("name").textContent = e;
+  $("conf").textContent = `${Math.round(ev.confidence * 100)}% confident · negative affect ${ev.negative_affect.toFixed(2)}`;
+  $("state").innerHTML = `<b>● speaking</b> &nbsp;t = ${ev.t.toFixed(1)} s · ${Math.round(ev.latency_ms)} ms`;
+  for (const k of emotions) {
+    const p = ev.probs[k] || 0;
+    $("f_" + k).style.width = (p * 100).toFixed(1) + "%";
+    $("v_" + k).textContent = Math.round(p * 100) + "%";
+  }
+  lastEmotion = e;
+}
+function showSilence(ev) {
+  $("now").classList.add("idle"); $("probs").classList.add("idle");
+  $("conf").textContent = lastEmotion ? `last heard: ${lastEmotion}` : "Speak to begin";
+  $("state").innerHTML = ev.onset ? `<b>● speaking</b> &nbsp;hearing a new sentence…`
+                                  : `listening… &nbsp;t = ${ev.t.toFixed(1)} s`;
+}
+
+// ---------------------------------------------------------------- timeline canvas
+const cv = $("timeline"), g = cv.getContext("2d");
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 190;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", sizeCanvas); sizeCanvas();
+
+function streamTime() { return client.streamTime(); }
+function draw() {
+  const W = cv.clientWidth, H = 190, top = 8, ribbon = 10, plotTop = top + ribbon + 8, plotH = H - plotTop - 22;
+  g.clearRect(0, 0, W, H);
+  const tNow = client.running ? Math.max(streamTime(), SPAN_S) : Math.max(events.length ? events[events.length - 1].t : 0, SPAN_S);
+  const t0 = tNow - SPAN_S, x = t => (t - t0) / SPAN_S * W;
+  // grid + axis
+  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; g.fillStyle = "#6F7B78"; g.font = "11px ui-monospace, Menlo, monospace";
+  for (let s = Math.ceil(t0 / 5) * 5; s <= tNow; s += 5) {
+    const X = Math.round(x(s)) + .5; g.beginPath(); g.moveTo(X, plotTop); g.lineTo(X, plotTop + plotH); g.stroke();
+    g.fillText(s + " s", Math.min(X + 3, W - 34), H - 6);
+  }
+  for (const f of [0.5, 1]) { const Y = plotTop + plotH * (1 - f) + .5; g.beginPath(); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); }
+  // events: each one covers (previous t, t]
+  let prevT = null;
+  for (const ev of events) {
+    const a = prevT === null ? ev.t - CFG.hop_s : prevT; prevT = ev.t;
+    if (ev.t < t0) continue;
+    const xa = Math.max(0, x(a)), xb = x(ev.t), w = Math.max(1, xb - xa + 0.6);
+    if (ev.type !== "emotion") {
+      g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(xa, plotTop + plotH - 2, w, 2); continue;
+    }
+    let y = plotTop + plotH;
+    for (const e of emotions) {                       // stacked probabilities
+      const h = (ev.probs[e] || 0) * plotH; if (h <= 0) continue;
+      g.fillStyle = COLORS[e] || "#999"; g.globalAlpha = .82; g.fillRect(xa, y - h, w, h); y -= h;
+    }
+    g.globalAlpha = 1; g.fillStyle = COLORS[ev.emotion] || "#999"; g.fillRect(xa, top, w, ribbon);   // dominant emotion
+  }
+  // "now" cursor
+  if (client.running) { const X = Math.min(W - 1, x(streamTime())); g.fillStyle = "rgba(143,216,184,.8)"; g.fillRect(X, top, 1.5, plotTop + plotH - top); }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+
+// ---------------------------------------------------------------- capture + streaming (app/live_client.js)
+function setStatus(t, on) { $("status").textContent = t; $("dot").classList.toggle("on", !!on); }
+const client = new SERLiveClient(CFG, {
+  onLevel: db => { $("level").style.width = Math.max(0, Math.min(100, (db + 70) / 60 * 100)) + "%"; },
+  onStatus: setStatus,
+  onReady: emos => {
+    emotions = emos; buildBars();
+    $("toggle").disabled = false; $("toggle").classList.add("rec"); $("toggle").innerHTML = "■&nbsp; Stop";
+    $("state").textContent = "listening…"; $("conf").textContent = "Speak to begin";
+  },
+  onEvent: ev => { events.push(ev); ev.type === "emotion" ? showNow(ev) : showSilence(ev); },
+  onError: msg => { $("err").textContent = msg; $("err").style.display = "block"; },
+  onNeedGesture: () => setStatus("Click anywhere to start the audio"),
+  onStop: () => {
+    $("toggle").classList.remove("rec"); $("toggle").innerHTML = "●&nbsp; Start live"; $("toggle").disabled = false;
+    $("level").style.width = "0%"; summary();
+  },
+}, { record: true });
+document.addEventListener("click", () => client.resume());
+
+function start() {
+  $("err").style.display = "none"; $("toggle").disabled = true;
+  events = []; lastEmotion = null; $("summary").style.display = "none"; buildBars();
+  client.start();
+}
+$("toggle").onclick = () => client.running ? client.stop() : start();
+$("widget").onclick = () => {           // the compact widget, same model, in a small window of its own
+  let origin; try { origin = window.parent.location.origin; } catch (e) { origin = "http://localhost:8501"; }
+  if (client.running) client.stop();    // one microphone session at a time
+  const url = `${origin}/?view=widget&model=${encodeURIComponent(CFG.model)}&autostart=1`;
+  const w = window.open(url, "ser-widget", "popup=yes,width=620,height=150");
+  if (!w) window.open(url, "_blank");
+};
+
+setInterval(() => {
+  const s = Math.floor(client.running ? client.streamTime() : (events.length ? events[events.length - 1].t : 0));
+  $("clock").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}, 250);
+
+// ---------------------------------------------------------------- session summary + downloads
+function summary() {
+  if (!events.length) return;
+  const share = {}; let speech = 0, prev = 0;
+  for (const ev of events) { const d = ev.t - prev; prev = ev.t; if (ev.type === "emotion") { share[ev.emotion] = (share[ev.emotion] || 0) + d; speech += d; } }
+  const total = events[events.length - 1].t, emo = events.filter(e => e.type === "emotion");
+  const na = emo.length ? emo.reduce((s, e) => s + e.negative_affect, 0) / emo.length : 0;
+  const top = Object.entries(share).sort((a, b) => b[1] - a[1]);
+  $("kpis").innerHTML = `<div><b>${total.toFixed(1)} s</b>session</div><div><b>${speech.toFixed(1)} s</b>speech</div>` +
+    `<div><b>${top.length ? (ICONS[top[0][0]] || "") + " " + top[0][0] : "—"}</b>most of the time</div>` +
+    `<div><b>${emo.length ? na.toFixed(2) : "—"}</b>mean negative affect</div>`;
+  $("share").innerHTML = top.map(([e, d]) => { const c = COLORS[e] || "#ccc";
+    return `<span class="chip" style="color:${c};border-color:${c}55;background:${c}12">${ICONS[e] || ""} ${e} · ${Math.round(d / speech * 100)}%</span>`; }).join("")
+    || `<span class="note">No speech detected.</span>`;
+  $("summary").style.display = "block";
+}
+
+function download(name, blob) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+$("dlcsv").onclick = () => {
+  const cols = ["t", "window_start", "type", "emotion", "confidence", "negative_affect", "level_db", "latency_ms",
+                ...emotions.map(e => "prob_" + e)];
+  const rows = events.map(ev => cols.map(c => c.startsWith("prob_") ? (ev.probs ? ev.probs[c.slice(5)] : "")
+                                                 : (ev[c] === undefined ? (c === "type" ? ev.type : "") : ev[c])).join(","));
+  download(`live_emotions_${stamp()}.csv`, new Blob([cols.join(",") + "\n" + rows.join("\n")], { type: "text/csv" }));
+};
+$("dlwav").onclick = () => {
+  download(`live_recording_${stamp()}.wav`, client.wavBlob());
+};
+</script>
+</body>
+</html>

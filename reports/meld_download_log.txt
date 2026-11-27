@@ -1,0 +1,21 @@
+  MELD: 1000 clips extracted
+  MELD: 2000 clips extracted
+  MELD: 3000 clips extracted
+  MELD: 4000 clips extracted
+  MELD: 5000 clips extracted
+  MELD: 6000 clips extracted
+  MELD: 7000 clips extracted
+  MELD: 8000 clips extracted
+  MELD: 9000 clips extracted
+[in#0 @ 0x123115f90] moov atom not found
+[in#0 @ 0x123115d10] Error opening input: Invalid data found when processing input
+Error opening input file /var/folders/zt/xl1vgqld39g5p7vgvsfncnqc0000gn/T/meld_lrkuqtnt/train_dia125_utt3.mp4.
+Error opening input files: Invalid data found when processing input
+  MELD train: done
+  MELD: 10000 clips extracted
+  MELD: 11000 clips extracted
+  MELD dev: done
+  MELD: 12000 clips extracted
+  MELD: 13000 clips extracted
+  MELD test: done
+MELD: 13847 wav files

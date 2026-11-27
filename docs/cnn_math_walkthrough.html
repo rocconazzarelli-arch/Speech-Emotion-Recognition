@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNN Math Walkthrough</title>
+<style>
+:root{--bg:#fbfaf7;--card:#ffffff;--text:#1f1e1c;--muted:#6b6a65;--border:#e3e1da;--tint:#f1efe8;--pos:29,158,117;--neg:216,90,48;--acc:#534AB7;--hi:#e1f5ee}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1c1a;--card:#262522;--text:#ecebe6;--muted:#a3a19a;--border:#3a3935;--tint:#302f2b;--acc:#AFA9EC;--hi:#123a2f}}
+:root[data-theme="dark"]{--bg:#1d1c1a;--card:#262522;--text:#ecebe6;--muted:#a3a19a;--border:#3a3935;--tint:#302f2b;--acc:#AFA9EC;--hi:#123a2f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:26px;font-weight:600;margin:0 0 4px}
+h2{font-size:20px;font-weight:600;margin:40px 0 8px}
+h3{font-size:15px;font-weight:600;margin:0 0 6px}
+p.lead{color:var(--muted);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin:0 0 12px}
+.eq{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--tint);border-radius:8px;padding:8px 10px;margin:6px 0;line-height:1.75;overflow-wrap:anywhere}
+.nt,.card ul{font-size:14px;color:var(--muted);margin:4px 0}
+.card ul{padding-left:18px}
+.ex{font-size:14px;border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin-top:8px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted);margin:0 0 14px}
+.flow b{font-weight:500;color:var(--text);background:var(--tint);padding:3px 8px;border-radius:8px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;margin:0 0 14px}
+.gt{font-size:13px;font-weight:600}.gs{font-size:11px;color:var(--muted);margin:0 0 6px}
+.g{display:grid;gap:2px}
+.c{width:46px;height:30px;display:flex;align-items:center;justify-content:center;font:11px ui-monospace,Menlo,monospace;border-radius:3px;border:1.5px solid transparent}
+.k{cursor:pointer}.c.mark{border-color:var(--acc)}
+.prod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0;max-width:560px}
+.prod div{font:12px ui-monospace,Menlo,monospace;background:var(--tint);border-radius:4px;padding:4px 6px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:12px ui-monospace,Menlo,monospace;margin:6px 0}
+th{font:600 12px system-ui,sans-serif;color:var(--muted);text-align:right;padding:4px 6px;border-bottom:1px solid var(--border)}
+td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--border)}
+th:first-child,td:first-child{text-align:left;font-family:system-ui,sans-serif}
+tr.hi td{background:var(--hi)}
+.bar{display:inline-block;height:9px;border-radius:2px;background:rgb(var(--pos));vertical-align:middle}
+footer{color:var(--muted);font-size:13px;margin-top:40px;border-top:1px solid var(--border);padding-top:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>EmotionCNN: the math, with real numbers</h1>
+<p class="lead">Every value below comes from the trained CNN (v1 checkpoint, <code>models/cnn_v1_no_noise_aug.pt</code>) processing a real <b>sad</b> clip from test speaker 22, a voice it never saw in training. Interactive parts recompute everything from the numbers shown.</p>
+
+<h2>1. From sound to the 19 264 input numbers</h2>
+<div class="flow"><b>x ∈ ℝ<sup>48000</sup></b>→<b>X ∈ ℂ<sup>257×301</sup></b>→<b>M ∈ ℝ<sup>64×301</sup></b>→<b>L (dB)</b>→<b>z ∈ ℝ<sup>1×64×301</sup></b></div>
+<div class="card"><h3>1 · Short-time Fourier transform</h3>
+<div class="eq">X[k, t] = Σ<sub>n=0…511</sub> x[160·t + n] · w[n] · e<sup>−j2πkn/512</sup></div>
+<ul><li>Window N = 512 samples = 32 ms (Hann w[n]); hop H = 160 samples = 10 ms</li>
+<li>Frames: T = 1 + ⌊48 000 / 160⌋ = <b>301</b> (centred frames, signal padded at both ends)</li>
+<li>Bins: K = 512/2 + 1 = <b>257</b>, spaced 16 000 / 512 = 31.25 Hz, from 0 to 8 kHz</li></ul></div>
+<div class="card"><h3>2 · Power, then mel filterbank</h3>
+<div class="eq">P[k, t] = |X[k, t]|²&nbsp;&nbsp;&nbsp;M[m, t] = Σ<sub>k=0…256</sub> H<sub>m</sub>[k] · P[k, t],&nbsp;&nbsp;m = 1…64&nbsp;&nbsp;&nbsp;(M = H·P, H ∈ ℝ<sup>64×257</sup>)</div>
+<ul><li>64 triangular filters between 50 Hz and 8 kHz, evenly spaced on the mel scale (linear below 1 kHz, logarithmic above)</li>
+<li>Unit-area filters, so white noise is flat across bands (measured −9 ± 1 dB), which the noise augmentation relies on</li></ul></div>
+<div class="card"><h3>3 · Decibels relative to the clip's peak</h3>
+<div class="eq">L[m, t] = max( 10 · log<sub>10</sub>( M[m, t] / max M ), −80 )</div>
+<div class="ex">Band 8, frame 130 (t = 1.30 s): L = −28.28 dB, i.e. 10<sup>−2.828</sup> ≈ 0.0015 × peak power</div></div>
+<div class="card"><h3>4 · Standardise with training-set statistics</h3>
+<div class="eq">z = (L − μ) / σ,&nbsp;&nbsp;μ = −62.74 dB,&nbsp;&nbsp;σ = 20.37 dB&nbsp;&nbsp;(all 1 080 training spectrograms)</div>
+<div class="ex">z = (−28.28 − (−62.74)) / 20.37 = 34.46 / 20.37 = <b>1.692</b></div></div>
+
+<h2>2. One convolution layer, cell by cell</h2>
+<p class="nt">Block 1, first convolution, channel 18 of 32: a real learned 3×3 kernel on a real 6×6 patch. Click any cell of y, BatchNorm or ReLU.</p>
+<div class="card">
+<div class="row">
+ <div><div class="gt">Input patch x</div><div class="gs">mel bands 45–50 (↑), frames 187–192 (→)</div><div class="g" id="gx" style="grid-template-columns:repeat(6,46px)"></div></div>
+ <div><div class="gt">Kernel W</div><div class="gs">learned weights</div><div class="g" id="gw" style="grid-template-columns:repeat(3,46px)"></div></div>
+ <div><div class="gt">Conv output y</div><div class="gs">click a cell</div><div class="g" id="gy" style="grid-template-columns:repeat(4,46px)"></div></div>
+</div>
+<div class="row">
+ <div><div class="gt">BatchNorm ŷ</div><div class="gs">γ(y−μ)/√(σ²+ε)+β</div><div class="g" id="gb" style="grid-template-columns:repeat(4,46px)"></div></div>
+ <div><div class="gt">ReLU r</div><div class="gs">max(0, ŷ)</div><div class="g" id="gr" style="grid-template-columns:repeat(4,46px)"></div></div>
+ <div><div class="gt">Max-pool 2×2</div><div class="gs">stride 2</div><div class="g" id="gp" style="grid-template-columns:repeat(2,46px)"></div></div>
+</div>
+<div id="calc"></div>
+<p class="nt">The kernel's middle (time) column is negative and its right column mostly positive, so it fires when energy rises from one 10 ms frame to the next: an onset detector. Output size with padding 1, stride 1: ⌊(64 + 2 − 3)/1⌋ + 1 = 64. Weights: 32 × 3 × 3 × 1 = 288 (no bias, since BatchNorm's β replaces it); the next conv has 32 × 3 × 3 × 32 = 9 216. Values are recomputed from the rounded numbers shown (the network's unrounded results differ by &lt; 0.05).</p>
+</div>
+
+<h2>3. From 256 feature maps to a decision, and learning from the error</h2>
+<div class="card"><h3>Pooling: 256 × 4 × 18 → 512</h3>
+<div class="eq">h[c,t] = ¼ Σ<sub>f</sub> a[c,f,t]&nbsp;&nbsp;&nbsp;v<sub>c</sub> = (1/18) Σ<sub>t</sub> h[c,t]&nbsp;&nbsp;&nbsp;v<sub>256+c</sub> = max<sub>t</sub> h[c,t]</div>
+<p class="nt">For this clip the 256 mean-features average 0.485 and the 256 max-features 1.622.</p></div>
+<div class="card"><h3>Linear layer</h3>
+<div class="eq">z<sub>k</sub> = b<sub>k</sub> + Σ<sub>j=1..512</sub> W<sub>k,j</sub> v<sub>j</sub>&nbsp;&nbsp;&nbsp;(W ∈ ℝ<sup>8×512</sup>: 4 096 weights + 8 biases)</div>
+<div class="tw"><table><tr><th>largest terms of z<sub>sad</sub></th><th>v<sub>j</sub></th><th>W<sub>sad,j</sub></th><th>W·v</th></tr>
+<tr><td>max of channel 25</td><td>3.837</td><td>0.055</td><td>0.213</td></tr>
+<tr><td>max of channel 138</td><td>3.394</td><td>0.051</td><td>0.173</td></tr>
+<tr><td>max of channel 69</td><td>3.404</td><td>0.047</td><td>0.160</td></tr>
+<tr><td>max of channel 131</td><td>3.284</td><td>0.045</td><td>0.147</td></tr>
+<tr><td>max of channel 56</td><td>3.105</td><td>0.041</td><td>0.126</td></tr>
+<tr><td>other 507 terms</td><td></td><td></td><td>1.858</td></tr></table></div>
+<div class="eq">z<sub>sad</sub> = −0.010 + 2.677 = <b>2.667</b></div></div>
+<div class="card"><h3>Softmax, loss and gradient (true label: sad)</h3>
+<div class="eq">p<sub>k</sub> = e<sup>z<sub>k</sub></sup>/Σ<sub>j</sub> e<sup>z<sub>j</sub></sup>&nbsp;&nbsp;&nbsp;q<sub>k</sub> = 0.9·[k = sad] + 0.1/8&nbsp;&nbsp;&nbsp;ℓ = Σ<sub>k</sub> q<sub>k</sub>(−ln p<sub>k</sub>)&nbsp;&nbsp;&nbsp;∂ℓ/∂z<sub>k</sub> = p<sub>k</sub> − q<sub>k</sub></div>
+<div class="tw"><table id="tb"><tr><th>emotion</th><th>z</th><th>e<sup>z</sup></th><th>p</th><th></th><th>q</th><th>−ln p</th><th>q·(−ln p)</th><th>p − q</th></tr></table></div>
+<div class="eq" id="sum"></div>
+<p class="nt" id="cw"></p></div>
+<div class="card"><h3>One learning step for one weight (chain rule)</h3>
+<div class="eq" id="upd"></div>
+<p class="nt">Training uses AdamW, which rescales each weight's step by a running estimate of its gradient size and applies weight decay (10⁻³), but the direction is the same. Backpropagation applies this chain rule layer by layer to all 1.18 M weights.</p></div>
+
+<footer>Part of the Speech Emotion Recognition project. Source: <code>ser/models/cnn.py</code>, <code>ser/features.py</code>.</footer>
+</main>
+<script>
+const f=(v,d=2)=>(v<0?'−':'')+Math.abs(v).toFixed(d);
+// ---------- convolution
+const X=[[-0.28,-0.65,-0.58,-0.84,-0.85,1.51],[-0.49,-0.53,-0.64,-0.85,-0.73,1.23],[-0.48,-0.56,-0.68,-0.81,-0.79,1.14],[-0.52,-0.52,-0.70,-0.78,-0.77,0.90],[-0.57,-0.57,-0.67,-0.85,-0.85,0.72],[-0.57,-0.62,-0.68,-0.85,-0.85,0.43]];
+const W=[[0.075,-0.273,0.181],[-0.044,-0.144,0.325],[0.119,-0.144,-0.114]];
+const G=0.9907,B=-0.056,MU=-0.00045,VAR=0.00927,S=Math.sqrt(VAR+1e-5);
+const Y=[],BN=[],R=[];
+for(let i=0;i<4;i++){Y.push([]);BN.push([]);R.push([]);for(let j=0;j<4;j++){let s=0;for(let a=0;a<3;a++)for(let b=0;b<3;b++)s+=X[i+a][j+b]*W[a][b];Y[i].push(s);const bn=G*(s-MU)/S+B;BN[i].push(bn);R[i].push(Math.max(0,bn));}}
+const PL=[[0,0],[0,0]];for(let p=0;p<2;p++)for(let q=0;q<2;q++)PL[p][q]=Math.max(R[2*p][2*q],R[2*p][2*q+1],R[2*p+1][2*q],R[2*p+1][2*q+1]);
+const css=getComputedStyle(document.documentElement);
+function bg(v,m){const a=Math.min(Math.abs(v)/m,1)*0.55;return `rgba(${css.getPropertyValue(v>=0?'--pos':'--neg').trim()},${a})`;}
+function draw(id,M,m,dec,click){const el=document.getElementById(id);for(let r=M.length-1;r>=0;r--)for(let c=0;c<M[0].length;c++){const d=document.createElement('div');d.className='c'+(click?' k':'');d.style.background=bg(M[r][c],m);d.textContent=f(M[r][c],dec);d.dataset.i=r;d.dataset.j=c;if(click)d.onclick=()=>sel(r,c);el.appendChild(d);}}
+draw('gx',X,1.6,2);draw('gw',W,0.35,3);draw('gy',Y,0.9,3,true);draw('gb',BN,9,2,true);draw('gr',R,9,2,true);draw('gp',PL,9,2);
+function mark(id,fn){document.querySelectorAll('#'+id+' .c').forEach(d=>d.classList.toggle('mark',fn(+d.dataset.i,+d.dataset.j)));}
+function sel(i,j){
+ mark('gx',(a,b)=>a>=i&&a<i+3&&b>=j&&b<j+3);['gy','gb','gr'].forEach(id=>mark(id,(a,b)=>a===i&&b===j));mark('gp',(a,b)=>a===(i>>1)&&b===(j>>1));
+ let cells='';for(let a=2;a>=0;a--)for(let b=0;b<3;b++)cells+=`<div>${f(X[i+a][j+b])} × ${f(W[a][b],3)} = ${f(X[i+a][j+b]*W[a][b],3)}</div>`;
+ const y=Y[i][j],bn=BN[i][j],p=i>>1,q=j>>1,blk=[R[2*p][2*q],R[2*p][2*q+1],R[2*p+1][2*q],R[2*p+1][2*q+1]].map(v=>f(v)).join(', ');
+ document.getElementById('calc').innerHTML=`<p class="nt">① y[i,j] = Σ<sub>a</sub>Σ<sub>b</sub> W[a,b]·x[i+a, j+b]: the 9 products of the marked window</p><div class="prod">${cells}</div><div class="eq">y = <b>${f(y,3)}</b></div>
+ <p class="nt">② BatchNorm with learned running statistics μ = ${f(MU,5)}, σ² = ${VAR}, ε = 10⁻⁵, γ = ${G}, β = ${f(B,3)}</p>
+ <div class="eq">ŷ = ${G} × (${f(y,3)} − (${f(MU,5)})) / √(${VAR} + 0.00001) ${B<0?'−':'+'} ${Math.abs(B)} = ${G} × ${f(y-MU,4)} / ${S.toFixed(4)} ${B<0?'−':'+'} ${Math.abs(B)} = <b>${f(bn)}</b></div>
+ <div class="eq">③ r = max(0, ${f(bn)}) = <b>${f(R[i][j])}</b>&nbsp;&nbsp;④ pooled = max{ ${blk} } = <b>${f(PL[p][q])}</b></div>`;}
+sel(0,3);
+// ---------- head
+const E=['neutral','calm','happy','sad','angry','fearful','disgust','surprised'];
+const Z=[-0.040,-0.518,-0.576,2.667,-1.064,0.528,0.355,-1.964];
+const ez=Z.map(Math.exp),SUM=ez.reduce((a,b)=>a+b,0),P=ez.map(v=>v/SUM),Q=E.map(e=>e==='sad'?0.9125:0.0125);
+let L=0;const tb=document.getElementById('tb');
+E.forEach((e,k)=>{const nl=-Math.log(P[k]),t=Q[k]*nl;L+=t;const tr=document.createElement('tr');if(e==='sad')tr.className='hi';
+ tr.innerHTML=`<td>${e}</td><td>${f(Z[k],3)}</td><td>${f(ez[k],3)}</td><td>${f(P[k],4)}</td><td style="width:70px;text-align:left"><span class="bar" style="width:${Math.max(1,P[k]*64)}px"></span></td><td>${f(Q[k],4)}</td><td>${f(nl,3)}</td><td>${f(t,4)}</td><td>${f(P[k]-Q[k],4)}</td>`;tb.appendChild(tr);});
+const Hq=-Q.reduce((a,q)=>a+q*Math.log(q),0);
+document.getElementById('sum').innerHTML=`Σe<sup>z</sup> = ${SUM.toFixed(3)} → p<sub>sad</sub> = ${ez[3].toFixed(3)} / ${SUM.toFixed(3)} = <b>${P[3].toFixed(4)}</b>&nbsp;&nbsp;|&nbsp;&nbsp;loss ℓ = <b>${L.toFixed(4)}</b>. The smallest possible ℓ is the entropy of q, −Σq ln q = ${Hq.toFixed(3)}, reached at p = q (p<sub>sad</sub> = 0.9125). Pushing p<sub>sad</sub> → 1 sends the other −ln p<sub>k</sub> → ∞, so label smoothing actively penalises over-confidence.`;
+const ws=[1.875,0.9375,0.9375,0.9375,0.9375,0.9375,0.9375,0.9375];let sm=0;P.forEach((p,k)=>sm+=ws[k]*(-Math.log(p)));
+const exact=0.9*(-Math.log(P[3]))+(0.1/8)*sm/ws[3];
+document.getElementById('cw').innerHTML=`Read p − q as instructions: negative = raise this logit, positive = lower it. Sad (−0.197) goes up; fearful (+0.072) and disgust (+0.058), the strongest wrong answers, go down most. With class weights (neutral 1.875, others 0.9375) PyTorch's exact loss for this one-clip batch is 0.9·(−ln p<sub>sad</sub>) + (0.1/8)·Σ<sub>c</sub>(w<sub>c</sub>/w<sub>sad</sub>)(−ln p<sub>c</sub>) = <b>${exact.toFixed(4)}</b>.`;
+const g=P[3]-Q[3],v=3.837,w=0.055,dw=g*v;
+document.getElementById('upd').innerHTML=`∂ℓ/∂W<sub>sad,j</sub> = (∂ℓ/∂z<sub>sad</sub>)(∂z<sub>sad</sub>/∂W<sub>sad,j</sub>) = (p<sub>sad</sub> − q<sub>sad</sub>)·v<sub>j</sub> = (${f(g,4)}) × ${v} = <b>${f(dw,4)}</b><br>W ← W − η·∂ℓ/∂W = ${w} − 0.001 × (${f(dw,4)}) = <b>${(w-0.001*dw).toFixed(5)}</b> → z<sub>sad</sub> rises next time this pattern appears`;
+</script>
+</body>
+</html>

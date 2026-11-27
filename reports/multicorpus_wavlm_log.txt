@@ -1,0 +1,32 @@
+  wavlm: extracting 13247 embeddings (19038 cached) on mps
+    2000/13247 (220 ms/clip)
+    4000/13247 (212 ms/clip)
+    6000/13247 (203 ms/clip)
+    8000/13247 (196 ms/clip)
+    10000/13247 (191 ms/clip)
+    12000/13247 (191 ms/clip)
+    13247/13247 (191 ms/clip)
+
+== WavLM head trained on the train splits of all corpora ==
+  cremad          test UAR 0.740  (n=1066)
+  emodb           test UAR 0.987  (n=87)
+  emozionalmente  test UAR 0.756  (n=1334)
+  meld            test UAR 0.303  (n=2519)
+  ravdess         test UAR 0.838  (n=240)
+  tess            test UAR 0.920  (n=1400)
+  pooled test UAR 0.687 | mean of per-corpus UARs 0.757
+
+== Leave-one-corpus-out ==
+  unseen cremad          UAR 0.406   (when seen in training: 0.740)
+  unseen emodb           UAR 0.760   (when seen in training: 0.987)
+  unseen emozionalmente  UAR 0.445   (when seen in training: 0.756)
+  unseen meld            UAR 0.195   (when seen in training: 0.303)
+  unseen ravdess         UAR 0.625   (when seen in training: 0.838)
+  unseen tess            UAR 0.682   (when seen in training: 0.920)
+
+== Noise robustness ==
+  ravdess_test: clean 0.838  30 dB 0.760  20 dB 0.656  10 dB 0.546
+  emozionalmente_test: clean 0.756  30 dB 0.689  20 dB 0.593  10 dB 0.456
+
+== Final model: train+dev of all corpora ==
+saved models/wavlm_combined.pt and reports/multicorpus/wavlm_results.json

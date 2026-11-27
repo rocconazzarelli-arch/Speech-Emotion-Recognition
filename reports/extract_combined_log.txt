@@ -1,0 +1,12 @@
+  wavlm: extracting 19038 embeddings (0 cached) on mps
+    2000/19038 (266 ms/clip)
+    4000/19038 (244 ms/clip)
+    6000/19038 (217 ms/clip)
+    8000/19038 (203 ms/clip)
+    10000/19038 (222 ms/clip)
+    12000/19038 (234 ms/clip)
+    14000/19038 (238 ms/clip)
+    16000/19038 (226 ms/clip)
+    18000/19038 (217 ms/clip)
+    19038/19038 (212 ms/clip)
+done (19038, 13, 768)

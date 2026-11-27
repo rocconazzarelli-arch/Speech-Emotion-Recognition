@@ -1,0 +1,35 @@
+  combined_noisytrain: extracting 12874 embeddings (0 cached)
+    2000/12874 (216 ms/clip)
+    4000/12874 (210 ms/clip)
+    6000/12874 (282 ms/clip)
+    8000/12874 (314 ms/clip)
+    10000/12874 (322 ms/clip)
+    12000/12874 (313 ms/clip)
+    12874/12874 (310 ms/clip)
+  combined_noisytest: extracting 240 embeddings (0 cached)
+    240/240 (142 ms/clip)
+  combined_noisytest: extracting 240 embeddings (240 cached)
+    240/240 (138 ms/clip)
+  combined_noisytest: extracting 240 embeddings (480 cached)
+    240/240 (140 ms/clip)
+  combined_noisytest: extracting 1334 embeddings (720 cached)
+    1334/1334 (254 ms/clip)
+  combined_noisytest: extracting 1334 embeddings (2054 cached)
+    1334/1334 (178 ms/clip)
+  combined_noisytest: extracting 1334 embeddings (3388 cached)
+    1334/1334 (175 ms/clip)
+
+== clean-trained head vs noise-augmented head (identical noisy test sets) ==
+  clean_head      corpus-mean UAR 0.757 | ravdess_test: 0.838 0.762 0.640 0.521 | emozionalmente_test: 0.756 0.691 0.598 0.454
+  noise_aug_head  corpus-mean UAR 0.755 | ravdess_test: 0.818 0.818 0.796 0.786 | emozionalmente_test: 0.748 0.726 0.704 0.625
+
+== leave-one-corpus-out, noise-augmented head ==
+  unseen cremad          UAR 0.407
+  unseen emodb           UAR 0.853
+  unseen emozionalmente  UAR 0.453
+  unseen meld            UAR 0.197
+  unseen ravdess         UAR 0.631
+  unseen tess            UAR 0.660
+
+mean UAR over noisy conditions: clean head 0.611 -> augmented 0.743; default = noise_aug_head
+saved noise-augmented model as models/wavlm_combined.pt (clean-trained kept as wavlm_combined_clean.pt)

@@ -1,0 +1,18 @@
+  computing log-mel spectrograms for 32285 clips ...
+== CNN from scratch on 22094 training clips, 6 corpora ==
+  EmotionCNN: 1.18M parameters, device=mps
+  epoch   1  loss 1.991  val UAR 0.223  (best 0.223)  137.3s
+  epoch   5  loss 1.528  val UAR 0.334  (best 0.334)  183.0s
+  epoch  10  loss 1.342  val UAR 0.411  (best 0.411)  209.6s
+  epoch  15  loss 1.217  val UAR 0.452  (best 0.452)  221.0s
+  epoch  20  loss 1.116  val UAR 0.485  (best 0.485)  238.0s
+  epoch  25  loss 1.077  val UAR 0.500  (best 0.507)  166.1s
+  cremad          test UAR 0.548
+  emodb           test UAR 0.828
+  emozionalmente  test UAR 0.551
+  meld            test UAR 0.202
+  ravdess         test UAR 0.717
+  tess            test UAR 0.659
+  ravdess_test: clean 0.717  30 dB 0.725  20 dB 0.714  10 dB 0.635
+  emozionalmente_test: clean 0.551  30 dB 0.542  20 dB 0.532  10 dB 0.458
+pooled test UAR 0.537; saved models/cnn_combined.pt

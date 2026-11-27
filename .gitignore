@@ -26,3 +26,7 @@ datasets/
 # Logs / caches
 *.log
 .cache/
+
+# Local tooling
+.claude/
+reports/kfold/.lock

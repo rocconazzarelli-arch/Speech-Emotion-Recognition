@@ -1,0 +1,8 @@
+=== wav2vec2: 6 speaker-independent folds ===
+  fold 1 (actors (1, 2, 3, 4)): UAR 0.812  acc 0.800  (13s)
+  fold 2 (actors (5, 6, 7, 8)): UAR 0.863  acc 0.875  (11s)
+  fold 3 (actors (9, 10, 11, 12)): UAR 0.703  acc 0.700  (12s)
+  fold 4 (actors (13, 14, 15, 16)): UAR 0.676  acc 0.654  (12s)
+  fold 5 (actors (17, 18, 19, 20)): UAR 0.758  acc 0.754  (9s)
+  fold 6 (actors (21, 22, 23, 24)): UAR 0.773  acc 0.767  (9s)
+  => UAR 0.764 +- 0.069
