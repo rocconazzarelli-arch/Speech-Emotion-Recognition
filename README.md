@@ -1,16 +1,21 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.webp"><img src="docs/cover-light.webp" alt="Waveform of a 32-second monologue, coloured by the emotion the model predicts at each moment: neutral, calm, fearful, happy" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.svg"><img src="docs/cover-light.svg" alt="The waveform of a 32-second monologue scrolls by while the model names the emotion it hears at each moment" width="100%"></picture>
 
 # Speech Emotion Recognition
 
-Recognises emotions from speech, **live from the microphone** or from recordings, with models trained on public
-emotional-speech corpora. It does four things:
+It listens to a voice and names the emotion **while the person is still speaking**, from the microphone or from
+recordings. The default model was trained and tested on 32,285 clips in English, Italian and German.
 
-- **live recognition:** streams the microphone to the model and gives the emotion of *the current instant*
-  while the person is still speaking (§6.1);
-- trains emotion classifiers on public emotional-speech corpora (English, Italian and German);
-- merges these corpora into **one standardised dataset with 7 emotions**;
-- provides an application, with a CLI, a web UI and a macOS desktop app, that takes **a dataset of
-  recordings in** and returns **a dataset of emotion predictions out**.
+The animation replays a real run: the sample monologue in this repository, as the live recogniser hears it, with the
+colour of every slice decided at that moment.
+
+```bash
+python -m ser stream examples/demo_dataset/recordings/monologue_P022.wav --realtime
+```
+
+- **Live recognition:** the microphone is streamed to a local model, and the audio never leaves the computer (§6.1).
+- **One standardised dataset:** six public corpora merged into 7 shared emotions (§3).
+- **Five models compared:** from handcrafted features to a pretrained speech encoder (§4).
+- **An application:** command line, web page and macOS app. Recordings in, a table of predictions out (§6.2).
 
 > This is a research tool trained mostly on **acted** speech. It is not a medical device. The
 > `negative_affect` score is a screening-style proxy, not a clinical measure of anxiety or depression.
@@ -20,7 +25,9 @@ emotional-speech corpora. It does four things:
 ## 1. Headline results
 
 The default model is a pretrained **WavLM Base+** encoder (frozen) with a small classifier head,
-trained on the **combined dataset** (6 corpora, 32 285 clips, 24 h) with noise augmentation.
+trained on the **combined dataset** (6 corpora, 32,285 clips, 24 h) with noise augmentation.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg"><img src="docs/results-light.svg" alt="Recognition on six corpora: on new speakers it goes from 100 percent on EmoDB to 29 percent on MELD; when the whole corpus is left out of training it drops by 15 to 34 points, 10 on MELD" width="100%"></picture>
 
 | Test speakers never seen in training | Test UAR | Same corpus left out of training |
 |---|---|---|
@@ -40,7 +47,8 @@ What this means for real recordings (e.g. patients):
    the SVM.
 2. **On the Italian corpus the model is above the human benchmark** (0.66). It is trained on all
    corpora and tested on unseen Italian speakers.
-3. **A new data source costs 20–35 UAR points.** This is the right-hand column above. Patient
+3. **A new data source costs 15 to 34 UAR points** (10 on MELD, which starts lower). These are the hollow
+   dots and the right-hand column above. Patient
    recordings will be a new source, so expect numbers closer to that column until the head is
    fine-tuned on some labelled patient data. The app's `--label-column` measures this directly.
 4. **Spontaneous speech is hard.** MELD, from TV dialogue, reaches only ~0.30, which is in line
@@ -133,7 +141,7 @@ Every sample, whatever its source, is converted to the following format (`ser/co
 
 | | neutral | happy | sad | angry | fearful | disgust | surprised | total |
 |---|---|---|---|---|---|---|---|---|
-| all corpora | 9 063 | 5 132 | 3 897 | 4 525 | 3 268 | 3 252 | 3 148 | **32 285** (24.1 h) |
+| all corpora | 9 063 | 5 132 | 3 897 | 4 525 | 3 268 | 3 252 | 3 148 | **32,285** (24.1 h) |
 
 ### Splits
 
