@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.webp"><img src="docs/cover-light.webp" alt="Waveform of a 32-second monologue, coloured by the emotion the model predicts at each moment: neutral, calm, fearful, happy" width="100%"></picture>
+
 # Speech Emotion Recognition
 
 Recognises emotions from speech, **live from the microphone** or from recordings, with models trained on public
