@@ -12,6 +12,10 @@ colour of every slice decided at that moment.
 python -m ser stream examples/demo_dataset/recordings/monologue_P022.wav --realtime
 ```
 
+This is what happens inside one sentence of it:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/live-dark.svg"><img src="docs/live-light.svg" alt="The model hears a sentence from its first word up to now and updates seven probabilities: after one second it is unsure, at the end it says happy, 73 percent" width="100%"></picture>
+
 - **Live recognition:** the microphone is streamed to a local model, and the audio never leaves the computer (§6.1).
 - **One standardised dataset:** six public corpora merged into 7 shared emotions (§3).
 - **Five models compared:** from handcrafted features to a pretrained speech encoder (§4).
