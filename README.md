@@ -1,4 +1,4 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.svg"><img src="docs/cover-light.svg" alt="The waveform of a 32-second monologue scrolls by while the model names the emotion it hears at each moment" width="100%"></picture>
+<img src="docs/cover.svg" alt="The waveform of a 32-second monologue scrolls by while the model names the emotion it hears at each moment" width="100%">
 
 # Speech Emotion Recognition
 
@@ -14,7 +14,7 @@ python -m ser stream examples/demo_dataset/recordings/monologue_P022.wav --realt
 
 This is what happens inside one sentence of it:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/live-dark.svg"><img src="docs/live-light.svg" alt="The model hears a sentence from its first word up to now and updates seven probabilities: after one second it is unsure, at the end it says happy, 73 percent" width="100%"></picture>
+<img src="docs/film.svg" alt="A sentence is heard as it is spoken. A pretrained network describes it with 13 layers, learned weights blend them into one, and a small network gives seven emotions a probability: unsure after one second, happy with 73 percent at the end" width="100%">
 
 - **Live recognition:** the microphone is streamed to a local model, and the audio never leaves the computer (§6.1).
 - **One standardised dataset:** six public corpora merged into 7 shared emotions (§3).
@@ -31,7 +31,7 @@ This is what happens inside one sentence of it:
 The default model is a pretrained **WavLM Base+** encoder (frozen) with a small classifier head,
 trained on the **combined dataset** (6 corpora, 32,285 clips, 24 h) with noise augmentation.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg"><img src="docs/results-light.svg" alt="Recognition on six corpora: on new speakers it goes from 100 percent on EmoDB to 29 percent on MELD; when the whole corpus is left out of training it drops by 15 to 34 points, 10 on MELD" width="100%"></picture>
+<img src="docs/results.svg" alt="Recognition on six corpora: on new speakers it goes from 100 percent on EmoDB to 29 percent on MELD; when the whole corpus is left out of training it drops by 15 to 34 points, 10 on MELD" width="100%">
 
 | Test speakers never seen in training | Test UAR | Same corpus left out of training |
 |---|---|---|
